@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Search and filter 711 NeurIPS 2026 biomedical, drug-discovery, AI-for-science, and neuroscience papers.">
+  <title>NeurIPS 2026 Biomedical Paper Explorer</title>
+  <style>
+    :root {
+      --ink: #171717;
+      --muted: #666;
+      --faint: #8f8f8f;
+      --line: rgba(0, 0, 0, .09);
+      --line-strong: rgba(0, 0, 0, .16);
+      --surface: #fff;
+      --surface-soft: #fafafa;
+      --accent: #0b755f;
+      --accent-soft: #e9f7f2;
+      --focus: #0072f5;
+      --radius: 10px;
+      --shadow-border: 0 0 0 1px var(--line);
+      --font: "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
+      --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { color-scheme: light; scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font);
+      line-height: 1.5;
+      text-rendering: optimizeLegibility;
+    }
+    button, input, select { font: inherit; }
+    button, select { cursor: pointer; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(255, 255, 255, .92);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(14px);
+    }
+    .topbar-inner {
+      max-width: 1400px;
+      min-height: 64px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+      text-decoration: none;
+    }
+    .brand strong { font-size: 17px; letter-spacing: -.35px; white-space: nowrap; }
+    .brand span { color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .source-link { color: var(--muted); font-size: 13px; text-decoration: none; }
+    .source-link:hover { color: var(--ink); text-decoration: underline; }
+
+    .page {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 26px 24px 56px;
+    }
+    .intro {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 30px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--line);
+    }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    h1 {
+      max-width: 830px;
+      margin: 0;
+      font-size: clamp(29px, 3.4vw, 41px);
+      font-weight: 620;
+      line-height: 1.08;
+      letter-spacing: clamp(-1.7px, -0.04em, -1px);
+      text-wrap: balance;
+    }
+    .lede { max-width: 760px; margin: 16px 0 0; color: var(--muted); font-size: 16px; }
+    .snapshot { margin: 0; color: var(--muted); font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      margin: 18px 0 22px;
+      overflow: hidden;
+      border-radius: var(--radius);
+      background: var(--line);
+      box-shadow: var(--shadow-border);
+    }
+    .stat { background: var(--surface); padding: 14px 18px; }
+    .stat strong { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.6px; }
+    .stat span { color: var(--muted); font-size: 13px; }
+
+    .search-wrap { position: relative; margin-bottom: 18px; }
+    .search-icon {
+      position: absolute;
+      left: 17px;
+      top: 50%;
+      width: 20px;
+      height: 20px;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    #searchInput {
+      width: 100%;
+      height: 58px;
+      padding: 0 52px;
+      border: 0;
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 17px;
+      box-shadow: 0 0 0 1px var(--line-strong), 0 3px 10px rgba(0, 0, 0, .035);
+    }
+    #searchInput::placeholder { color: #8a8a8a; }
+    #searchInput:focus { outline: 2px solid var(--focus); outline-offset: 0; box-shadow: none; }
+    .shortcut {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--muted);
+      box-shadow: var(--shadow-border);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .explorer {
+      display: grid;
+      grid-template-columns: 252px minmax(0, 1fr);
+      gap: 30px;
+      align-items: start;
+    }
+    .filters {
+      position: sticky;
+      top: 88px;
+      padding: 18px;
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+      box-shadow: var(--shadow-border);
+    }
+    .filters-title { margin: 0 0 16px; font-size: 14px; font-weight: 600; }
+    .filter-group { margin-top: 15px; }
+    .filter-group label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    .filter-group select {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 32px 8px 11px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-border);
+      font-size: 13px;
+    }
+    .clear-button {
+      width: 100%;
+      min-height: 42px;
+      margin-top: 18px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .clear-button:hover { background: #333; }
+    .clear-button:disabled { background: #e9e9e9; color: #888; cursor: default; }
+
+    .results-head {
+      min-height: 43px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    #resultCount { margin: 0; font-size: 14px; font-weight: 600; }
+    .hint { margin: 0; color: var(--muted); font-size: 12px; }
+    #results { display: grid; gap: 10px; }
+    .paper-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      padding: 16px 18px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow-border), 0 2px 2px rgba(0, 0, 0, .025);
+      transition: box-shadow .15s ease, transform .15s ease;
+    }
+    .paper-card:hover { box-shadow: 0 0 0 1px var(--line-strong), 0 5px 16px rgba(0, 0, 0, .05); transform: translateY(-1px); }
+    .paper-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -.18px;
+    }
+    .paper-title a { text-decoration-thickness: 1px; text-decoration-color: transparent; text-underline-offset: 3px; }
+    .paper-title a:hover { text-decoration-color: currentColor; }
+    .institutions {
+      max-width: 900px;
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .meta { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 25px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      color: #4d4d4d;
+      box-shadow: var(--shadow-border);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .badge.area { background: var(--accent-soft); color: #075e4c; box-shadow: none; }
+    .paper-id { align-self: start; color: var(--faint); font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+
+    #emptyState {
+      display: none;
+      padding: 64px 24px;
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+      box-shadow: var(--shadow-border);
+      text-align: center;
+    }
+    #emptyState strong { display: block; margin-bottom: 7px; font-size: 18px; }
+    #emptyState span { color: var(--muted); font-size: 14px; }
+    #loadMore {
+      display: block;
+      min-width: 160px;
+      min-height: 44px;
+      margin: 20px auto 0;
+      border: 0;
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-border);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    #loadMore:hover { background: var(--surface-soft); }
+    #loadMore[hidden] { display: none; }
+
+    footer {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    footer a { text-underline-offset: 2px; }
+
+    @media (max-width: 820px) {
+      .topbar-inner { min-height: 56px; padding: 0 16px; }
+      .brand span, .source-link { display: none; }
+      .page { padding: 26px 16px 42px; }
+      .intro { grid-template-columns: 1fr; gap: 14px; }
+      .snapshot { white-space: normal; }
+      .stats { grid-template-columns: 1fr; }
+      .stat { display: flex; align-items: baseline; gap: 9px; padding: 13px 15px; }
+      .stat strong { font-size: 20px; }
+      .explorer { grid-template-columns: 1fr; gap: 18px; }
+      .filters { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; }
+      .filters-title { grid-column: 1 / -1; margin: 0; }
+      .filter-group { margin: 0; }
+      .clear-button { margin: 0; align-self: end; }
+      .paper-card { grid-template-columns: 1fr; gap: 12px; padding: 17px; }
+      .paper-id { grid-row: 1; }
+    }
+
+    @media (max-width: 540px) {
+      h1 { font-size: 31px; }
+      .lede { font-size: 15px; }
+      .filters { grid-template-columns: 1fr; }
+      .shortcut { display: none; }
+      #searchInput { padding-right: 18px; }
+      .results-head { align-items: flex-start; flex-direction: column; gap: 3px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top"><strong>NeurIPS 2026 Explorer</strong><span>Biomedical &amp; drug discovery</span></a>
+      <a class="source-link" href="https://github.com/juevn/neurips2026" target="_blank" rel="noopener">Source dataset ↗</a>
+    </div>
+  </header>
+
+  <main class="page" id="top">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Curated paper directory</p>
+        <h1 id="page-title">Biomedical and drug-discovery papers at NeurIPS 2026</h1>
+        <p class="lede">Explore AI-for-science, neuroscience, molecular design, protein engineering, clinical AI, genomics, and related work. Search across paper titles and institutions, then narrow by research area or selection method.</p>
+      </div>
+      <p class="snapshot">Program snapshot · 2026-10-17</p>
+    </section>
+
+    <section class="stats" aria-label="Collection summary">
+      <div class="stat"><strong id="totalStat">711</strong><span>curated papers</span></div>
+      <div class="stat"><strong id="aiStat">638</strong><span>AI for Science &amp; Neuro</span></div>
+      <div class="stat"><strong id="titleStat">73</strong><span>biomedical title matches</span></div>
+    </section>
+
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path></svg>
+      <label for="searchInput" class="sr-only" style="position:absolute;clip:rect(0,0,0,0)">Search papers and institutions</label>
+      <input id="searchInput" type="search" autocomplete="off" placeholder="Search titles or institutions — e.g. antibody, single-cell, Genentech">
+      <span class="shortcut" aria-hidden="true">/</span>
+    </div>
+
+    <div class="explorer">
+      <aside class="filters" aria-label="Paper filters">
+        <h2 class="filters-title">Refine results</h2>
+        <div class="filter-group">
+          <label for="areaFilter">Research area</label>
+          <select id="areaFilter"><option value="">All areas</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="institutionFilter">Institution</label>
+          <select id="institutionFilter"><option value="">All institutions</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="selectionFilter">Included because</label>
+          <select id="selectionFilter">
+            <option value="">All selection methods</option>
+            <option value="AI for Science & Neuro area">AI for Science &amp; Neuro area</option>
+            <option value="Biomedical title filter">Biomedical title filter</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="sortSelect">Sort</label>
+          <select id="sortSelect">
+            <option value="title">Title A–Z</option>
+            <option value="institution">Institution A–Z</option>
+            <option value="area">Research area</option>
+          </select>
+        </div>
+        <button class="clear-button" id="clearFilters" type="button">Clear filters</button>
+      </aside>
+
+      <section aria-labelledby="resultCount">
+        <div class="results-head">
+          <p id="resultCount" aria-live="polite">Loading papers…</p>
+          <p class="hint">Links open the official NeurIPS page</p>
+        </div>
+        <div id="results"></div>
+        <div id="emptyState">
+          <strong>No papers match these filters</strong>
+          <span>Try a broader search or clear the active filters.</span>
+        </div>
+        <button id="loadMore" type="button" hidden>Show more papers</button>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    Data from <a href="https://juevn.github.io/neurips2026/" target="_blank" rel="noopener">Jueun Kim’s NeurIPS 2026 Explorer</a>. Research areas are inferred clusters, not official NeurIPS tags. This independent directory is not affiliated with NeurIPS.
+  </footer>
+
+  <script src="data/papers.js"></script>
+  <script>
+    (() => {
+      const papers = window.NEURIPS_PAPERS || [];
+      const pageSize = 40;
+      let visibleLimit = pageSize;
+      let currentResults = [];
+
+      const elements = {
+        search: document.getElementById('searchInput'),
+        area: document.getElementById('areaFilter'),
+        institution: document.getElementById('institutionFilter'),
+        selection: document.getElementById('selectionFilter'),
+        sort: document.getElementById('sortSelect'),
+        results: document.getElementById('results'),
+        count: document.getElementById('resultCount'),
+        empty: document.getElementById('emptyState'),
+        loadMore: document.getElementById('loadMore'),
+        clear: document.getElementById('clearFilters')
+      };
+
+      const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (character) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
+      })[character]);
+
+      const uniqueSorted = (values) => [...new Set(values.filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+
+      function populateFilters() {
+        uniqueSorted(papers.map((paper) => paper.area)).forEach((area) => {
+          elements.area.add(new Option(area, area));
+        });
+        uniqueSorted(papers.flatMap((paper) => paper.institutions)).forEach((institution) => {
+          elements.institution.add(new Option(institution, institution));
+        });
+      }
+
+      function updateStats() {
+        document.getElementById('totalStat').textContent = papers.length.toLocaleString();
+        document.getElementById('aiStat').textContent = papers.filter((paper) => paper.selection_basis === 'AI for Science & Neuro area').length.toLocaleString();
+        document.getElementById('titleStat').textContent = papers.filter((paper) => paper.selection_basis === 'Biomedical title filter').length.toLocaleString();
+      }
+
+      function filteredPapers() {
+        const query = elements.search.value.trim().toLocaleLowerCase();
+        const tokens = query.split(/\s+/).filter(Boolean);
+        const selectedArea = elements.area.value;
+        const selectedInstitution = elements.institution.value;
+        const selectedSelection = elements.selection.value;
+
+        const matches = papers.filter((paper) => {
+          const haystack = `${paper.title} ${paper.display_title} ${paper.institutions.join(' ')} ${paper.area} ${paper.area_full}`.toLocaleLowerCase();
+          return tokens.every((token) => haystack.includes(token))
+            && (!selectedArea || paper.area === selectedArea)
+            && (!selectedInstitution || paper.institutions.includes(selectedInstitution))
+            && (!selectedSelection || paper.selection_basis === selectedSelection);
+        });
+
+        const sorters = {
+          title: (a, b) => a.title.localeCompare(b.title),
+          institution: (a, b) => (a.institutions[0] || '').localeCompare(b.institutions[0] || '') || a.title.localeCompare(b.title),
+          area: (a, b) => a.area.localeCompare(b.area) || a.title.localeCompare(b.title)
+        };
+        return matches.sort(sorters[elements.sort.value]);
+      }
+
+      function paperCard(paper) {
+        const institutions = paper.institutions.length ? paper.institutions.join(' · ') : 'Institution not listed';
+        return `
+          <article class="paper-card">
+            <div>
+              <h2 class="paper-title"><a href="${escapeHtml(paper.url)}" target="_blank" rel="noopener">${escapeHtml(paper.display_title)}</a></h2>
+              <p class="institutions">${escapeHtml(institutions)}</p>
+              <div class="meta">
+                <span class="badge area">${escapeHtml(paper.area)}</span>
+                <span class="badge">${escapeHtml(paper.selection_basis)}</span>
+                ${paper.presentation === 'Oral' ? '<span class="badge">Oral</span>' : ''}
+              </div>
+            </div>
+            <span class="paper-id">#${escapeHtml(paper.id)}</span>
+          </article>`;
+      }
+
+      function render() {
+        currentResults = filteredPapers();
+        const visible = currentResults.slice(0, visibleLimit);
+        elements.results.innerHTML = visible.map(paperCard).join('');
+        elements.count.textContent = `${currentResults.length.toLocaleString()} ${currentResults.length === 1 ? 'paper' : 'papers'}`;
+        elements.empty.style.display = currentResults.length ? 'none' : 'block';
+        elements.loadMore.hidden = visible.length >= currentResults.length;
+        if (!elements.loadMore.hidden) {
+          elements.loadMore.textContent = `Show more (${(currentResults.length - visible.length).toLocaleString()} remaining)`;
+        }
+      }
+
+      function resetLimitAndRender() {
+        visibleLimit = pageSize;
+        const hasActiveFilters = elements.search.value || elements.area.value || elements.institution.value || elements.selection.value || elements.sort.value !== 'title';
+        elements.clear.disabled = !hasActiveFilters;
+        render();
+      }
+
+      [elements.search, elements.area, elements.institution, elements.selection, elements.sort]
+        .forEach((element) => element.addEventListener(element === elements.search ? 'input' : 'change', resetLimitAndRender));
+
+      elements.clear.addEventListener('click', () => {
+        elements.search.value = '';
+        elements.area.value = '';
+        elements.institution.value = '';
+        elements.selection.value = '';
+        elements.sort.value = 'title';
+        elements.search.focus();
+        resetLimitAndRender();
+      });
+
+      elements.loadMore.addEventListener('click', () => {
+        visibleLimit += pageSize;
+        render();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === '/' && document.activeElement !== elements.search && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          event.preventDefault();
+          elements.search.focus();
+        }
+      });
+
+      populateFilters();
+      updateStats();
+      elements.clear.disabled = true;
+      render();
+    })();
+  </script>
+</body>
+</html>
